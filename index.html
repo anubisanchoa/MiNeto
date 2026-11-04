@@ -238,7 +238,7 @@
 
 <script>
 (() => {
-  const VERSION='v24';
+  const VERSION='v26';
 
   /* ===== datos de partida =====
      La base histórica vive en seed.json, junto a index.html. Se carga como
@@ -283,7 +283,6 @@
   const PRE_UNITS=433.94;
 
   const WALLET='0x4d0121458bb2f96c6440c0f3835d675ad3ce1645';
-  const POSITIONS=`https://data-api.polymarket.com/positions?user=${WALLET}&limit=500&sizeThreshold=0.1`;
   const RPCS=['https://polygon-bor-rpc.publicnode.com','https://polygon.drpc.org',
               'https://1rpc.io/matic','https://polygon-rpc.com'];
   const ERC20=[
@@ -291,13 +290,13 @@
     ['USDC.e','0x2791bca1f2de4661ed88a30c99a7a9449aa84174'],
     ['USDC','0x3c499c542cef5e3811e1192ce70d8cc03d5c3359']
   ];
-  const VIAS=[u=>u, u=>'https://corsproxy.io/?url='+encodeURIComponent(u),
-              u=>'https://api.allorigins.win/raw?url='+encodeURIComponent(u)];
+  // corsproxy.io dejó de servir sin clave (HTTP 401): fuera.
+  const VIAS=[u=>u,
+              u=>'https://api.allorigins.win/raw?url='+encodeURIComponent(u),
+              u=>'https://api.codetabs.com/v1/proxy/?quest='+encodeURIComponent(u)];
+  const NOMBRES_VIA=['directo','allorigins','codetabs'];
   const HIST_CANDIDATOS=[
     `https://user-historical.polymarket.com/user-historical?user=${WALLET}&interval=all&fidelity=1440`,
-    `https://data-api.polymarket.com/value-history?user=${WALLET}&interval=all&fidelity=1440`,
-    `https://data-api.polymarket.com/portfolio-value-history?user=${WALLET}&interval=all&fidelity=1440`,
-    `https://data-api.polymarket.com/user-historical?user=${WALLET}&interval=all&fidelity=1440`
   ];
   const HKEY='knrad:hist', CASH_KEY='knrad:cash', SRC_KEY='knrad:src', PERPS_KEY='knrad:perps', EXCL_KEY='knrad:excl', UNITS_KEY='knrad:units', SIDE_KEY='knrad:side';
   // mercados excluidos de tu participación por el MOU (Nobel de la Paz):
@@ -388,37 +387,61 @@
 
   /* ===== red ===== */
   let VIA_ULTIMA='directo';
-  async function getJSON(url){
+  // valida: función que devuelve true si la respuesta tiene la forma esperada.
+  // Si no la tiene, se apunta en el diagnóstico qué llegó y se prueba la vía siguiente.
+  async function getJSON(url, valida){
     let last;
-    const nombres=['directo','corsproxy','allorigins'];
+    const host=url.split('/')[2];
     for(let i=0;i<VIAS.length;i++){
       try{
         const r=await fetch(VIAS[i](url),{cache:'no-store'});
-        if(!r.ok) throw new Error('HTTP '+r.status);
-        const j=await r.json();
-        log(`${url.split('/')[2]} via ${nombres[i]}: ok`);
-        VIA_ULTIMA=nombres[i];
+        const txt=await r.text();
+        const trozo=txt.replace(/\s+/g,' ').slice(0,160);
+        if(!r.ok) throw new Error(`HTTP ${r.status} · ${trozo}`);
+        let j;
+        try{ j=JSON.parse(txt); }catch(e){ throw new Error('no es JSON · '+trozo); }
+        if(valida && !valida(j)) throw new Error('respuesta inesperada · '+trozo);
+        log(`${host} via ${NOMBRES_VIA[i]}: ok`);
+        VIA_ULTIMA=NOMBRES_VIA[i];
         return j;
-      }catch(e){ last=e; log(`${url.split('/')[2]} via ${nombres[i]}: ${e.message}`); }
+      }catch(e){ last=e; log(`${host} via ${NOMBRES_VIA[i]}: ${e.message}`); }
     }
     throw last||new Error('sin respuesta');
   }
   async function fetchPortfolio(){
     const B='https://data-api.polymarket.com';
-    // 1 · todas las posiciones, sin umbral de tamaño y paginando
-    let todas=[], offset=0;
-    for(let i=0;i<8;i++){
-      const j=await getJSON(`${B}/positions?user=${WALLET}&limit=500&offset=${offset}&sizeThreshold=0`);
-      if(!Array.isArray(j)) throw new Error('respuesta inesperada');
-      todas=todas.concat(j);
-      if(j.length<500) break;
-      offset+=500;
+    // 1 · todas las posiciones (Data API v2, la v1 se retiró en oct. 2026).
+    // v2 filtra por estado y por defecto solo da OPEN: se piden también las
+    // ganadoras pendientes de cobro (REDEEMABLE) y las fusionables (MERGEABLE),
+    // sin umbral de tamaño, paginando por cursor y sin duplicar.
+    const v2ok=j=>j&&typeof j==='object'&&Array.isArray(j.data);
+    const vistas=new Map(); let viaPos='directo';
+    for(const estado of ['OPEN','REDEEMABLE','MERGEABLE']){
+      try{
+        let cursor=null, n=0;
+        for(let i=0;i<10;i++){
+          const base=`${B}/v2/positions?user=${WALLET}&status=${estado}&filter_type=TOKENS&filter_amount=0`;
+          const j=await getJSON(cursor?`${base}&cursor=${encodeURIComponent(cursor)}`:`${base}&limit=1000`, v2ok);
+          if(VIA_ULTIMA!=='directo') viaPos=VIA_ULTIMA;
+          j.data.forEach(p=>{
+            const k=p.token_id||p.asset||((p.condition_id||'')+'|'+(p.outcome||''));
+            if(!vistas.has(k)){ vistas.set(k,p); n++; }
+          });
+          cursor=j.pagination&&j.pagination.next_cursor;
+          if(!cursor) break;
+        }
+        log(`${estado}: ${n} posiciones`);
+      }catch(e){
+        if(estado==='MERGEABLE') log('MERGEABLE: '+e.message);
+        else throw e;          // sin OPEN o REDEEMABLE el total saldría corto
+      }
     }
-    const viaPos=VIA_ULTIMA;
+    const todas=[...vistas.values()];
     const excl=todas.filter(esExcluida);
     const resto=todas.filter(p=>!esExcluida(p));
-    const sumaExcl=excl.reduce((s,p)=>s+(Number(p.currentValue)||0),0);
-    const sumaResto=resto.reduce((s,p)=>s+(Number(p.currentValue)||0),0);
+    const valor=p=>Number(p.current_value??p.currentValue)||0;
+    const sumaExcl=excl.reduce((s,p)=>s+valor(p),0);
+    const sumaResto=resto.reduce((s,p)=>s+valor(p),0);
     const suma=sumaExcl+sumaResto;
     log(`posiciones: ${todas.length} mercados, ${suma.toFixed(2)} $`);
     if(excl.length) log(`excluidas (${exclusiones().join(', ')}): ${excl.length} posiciones, ${sumaExcl.toFixed(2)} $`);
@@ -426,8 +449,9 @@
     // 2 · contraste con el total que publica la propia API
     let oficial=null;
     try{
-      const v=await getJSON(`${B}/value?user=${WALLET}`);
-      const n=Array.isArray(v)?Number(v[0]&&v[0].value):Number(v&&v.value);
+      const v=await getJSON(`${B}/v2/value?user=${WALLET}`);
+      const d=v&&v.data!==undefined?v.data:v;
+      const n=Array.isArray(d)?Number(d[0]&&d[0].value):Number(d&&d.value);
       if(isFinite(n)&&n>0){ oficial=n; log(`/value dice ${n.toFixed(2)} $`); }
       else log('/value sin cifra utilizable');
     }catch(e){ log('/value: '+e.message); }
@@ -797,11 +821,11 @@
     let filas=[];
     for(const tipo of ['REDEEM','CONVERSION','MERGE','SPLIT']){
       try{
-        const j=await getJSON(`${B}/activity?user=${WALLET}&type=${tipo}&limit=500&sortDirection=DESC`);
+        const j=await getJSON(`${B}/v2/activity?user=${WALLET}&type=${tipo}&limit=1000&start=1&sort_direction=DESC`);
         const arr=Array.isArray(j)?j:(j.data||[]);
         log(`${tipo}: ${arr.length} registros`);
         arr.forEach(a=>filas.push({tipo, t:Number(a.timestamp||a.block_timestamp||0),
-                                   size:Number(a.size)||0, usdc:Number(a.usdcSize)||0,
+                                   size:Number(a.size)||0, usdc:Number(a.usdc_size??a.usdcSize)||0,
                                    titulo:a.title||a.slug||''}));
       }catch(e){ log(`${tipo}: ${e.message}`); }
     }
