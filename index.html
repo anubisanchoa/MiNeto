@@ -9,16 +9,26 @@
 <link rel="manifest" href="manifest.webmanifest?v=8">
 <link rel="apple-touch-icon" href="icon-k192.png">
 <title>knradFund</title>
+<script>try{ if(localStorage.getItem('knrad:tema')==='dia') document.documentElement.dataset.tema='dia'; }catch(e){}</script>
 <style>
   :root{
     --ink:#08131A; --surface:#0E1F28; --surface-2:#123040; --line:#1B3B49;
     --text:#E6F0F2; --muted:#6E8B95; --amber:#F2A33C; --amber-dim:#8A5F22;
     --pos:#3FD2A0; --neg:#FF6B6B; --grey:#3E5A66;
+    --step:#0B1A22; --warnbg:#14100A; --on-amber:#0A1218;
     --mono:ui-monospace,"SF Mono",Menlo,Consolas,monospace;
     --sans:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
   }
+  :root[data-tema="dia"]{
+    color-scheme:light;
+    --ink:#F3F6F7; --surface:#FFFFFF; --surface-2:#E2EBEE; --line:#D2DDE1;
+    --text:#0E1D24; --muted:#5B727B; --amber:#B86E0C; --amber-dim:#94621F;
+    --pos:#0B8A63; --neg:#D23C3C; --grey:#A7B8BE;
+    --step:#F2F6F7; --warnbg:#FBF3E6; --on-amber:#FFFFFF;
+  }
+  :root{color-scheme:dark}
   *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-  html,body{margin:0;padding:0;background:var(--ink)}
+  html,body{margin:0;padding:0;background:var(--ink);overflow-x:hidden;max-width:100%}
   body{color:var(--text);font-family:var(--sans);font-size:15px;line-height:1.45;
        padding:calc(18px + env(safe-area-inset-top)) 16px calc(40px + env(safe-area-inset-bottom));
        max-width:680px;margin:0 auto}
@@ -42,13 +52,16 @@
   .divisas button{background:none;border:0;color:var(--muted);padding:5px 11px;font-size:12px;
                   font-family:var(--mono);cursor:pointer;min-width:40px}
   .divisas button+button{border-left:1px solid var(--line)}
-  .divisas button[aria-pressed="true"]{background:var(--amber);color:#0A1218;font-weight:600}
+  .divisas button[aria-pressed="true"]{background:var(--amber);color:var(--on-amber);font-weight:600}
   .divisas button:focus-visible{outline:2px solid var(--amber);outline-offset:-2px}
   .equiv{font-size:12px;color:var(--muted);margin-top:3px}
   .equiv b{font-family:var(--mono);font-variant-numeric:tabular-nums;font-weight:550;color:var(--text)}
   .equiv small{display:block;font-size:10.5px;opacity:.75;margin-top:1px}
   #total{font-size:23px;font-weight:600;color:var(--text)}
-  #net{font-size:clamp(40px,13.5vw,58px);font-weight:600;line-height:.95;display:block;margin:10px 0 6px}
+  #net{font-size:clamp(28px,13.5vw,58px);font-weight:600;line-height:.95;display:block;margin:10px 0 6px;
+       white-space:nowrap;overflow:hidden;max-width:100%}
+  #total{overflow-wrap:anywhere}
+  .row .lbl{min-width:0}
   .sub{font-size:13px;color:var(--muted)}
   .sub b{font-family:var(--mono);font-variant-numeric:tabular-nums}
   .ann{display:flex;align-items:baseline;gap:8px;margin-top:12px;padding-top:12px;
@@ -80,7 +93,7 @@
   .row .lbl{color:var(--muted)}
   .row .lbl small{display:block;font-size:10.5px;opacity:.75;margin-top:2px;line-height:1.4}
   .row .val{font-family:var(--mono);font-variant-numeric:tabular-nums;white-space:nowrap;font-weight:550}
-  .row.step{background:#0B1A22}
+  .row.step{background:var(--step)}
   .row.final{background:var(--surface-2)}
   .row.final .lbl{color:var(--text);font-weight:600}
   .row.final .val{font-size:16px;font-weight:650}
@@ -90,7 +103,7 @@
   .manual input{flex:1;min-width:0;background:var(--surface);border:1px solid var(--line);color:var(--text);
                 border-radius:8px;padding:10px;font-family:var(--mono);font-size:13px}
   .manual input:focus{outline:2px solid var(--amber);outline-offset:1px;border-color:transparent}
-  .manual button{background:var(--amber);color:#0A1218;border:0;border-radius:8px;padding:10px 15px;
+  .manual button{background:var(--amber);color:var(--on-amber);border:0;border-radius:8px;padding:10px 15px;
                  font-size:12.5px;font-weight:600;cursor:pointer;font-family:var(--sans);flex:none}
 
   details{margin-top:10px;border:1px solid var(--line);border-radius:10px;overflow:hidden}
@@ -104,7 +117,7 @@
   .box p{font-size:11px;color:var(--muted);line-height:1.55;margin:8px 0 10px}
   .box button{background:var(--surface-2);color:var(--text);border:1px solid var(--line);border-radius:8px;
               padding:9px 15px;font-size:12.5px;cursor:pointer;font-family:var(--sans);margin:0 8px 8px 0}
-  .box button.go{background:var(--amber);color:#0A1218;border:0;font-weight:600}
+  .box button.go{background:var(--amber);color:var(--on-amber);border:0;font-weight:600}
   .res{font-size:11.5px;margin-top:6px;line-height:1.5}
   pre{font-family:var(--mono);font-size:10.5px;color:var(--muted);white-space:pre-wrap;
       word-break:break-word;margin:0;line-height:1.6}
@@ -114,7 +127,10 @@
 
 <div class="head">
   <div class="brand">knrad<span>Fund</span></div>
-  <button class="stamp" id="stamp">—</button>
+  <div style="display:flex;gap:6px;align-items:center">
+    <button class="stamp" id="tema" aria-label="Cambiar a modo día">☀︎ Día</button>
+    <button class="stamp" id="stamp">—</button>
+  </div>
 </div>
 
 <div class="posicion">
@@ -151,10 +167,10 @@
 <h2>Desglose</h2>
 <div class="fall" id="fall"></div>
 
-<div id="warn" hidden style="border:1px solid var(--amber-dim);border-radius:12px;padding:13px;margin-top:16px;background:#14100A">
+<div id="warn" hidden style="border:1px solid var(--amber-dim);border-radius:12px;padding:13px;margin-top:16px;background:var(--warnbg)">
   <div class="eyebrow" style="color:var(--amber)">Lectura sin registrar</div>
   <p id="warntxt" style="font-size:12px;color:var(--muted);line-height:1.55;margin:8px 0 10px"></p>
-  <button id="acepta" style="background:var(--amber);color:#0A1218;border:0;border-radius:8px;padding:10px 16px;font-size:12.5px;font-weight:600;cursor:pointer;margin-right:8px">Registrarla igual</button>
+  <button id="acepta" style="background:var(--amber);color:var(--on-amber);border:0;border-radius:8px;padding:10px 16px;font-size:12.5px;font-weight:600;cursor:pointer;margin-right:8px">Registrarla igual</button>
   <button id="ignora" style="background:none;color:var(--muted);border:1px solid var(--line);border-radius:8px;padding:10px 16px;font-size:12.5px;cursor:pointer">Descartar</button>
 </div>
 
@@ -254,7 +270,7 @@
 
 <script>
 (() => {
-  const VERSION='v28';
+  const VERSION='v29';
 
   /* ===== datos de partida =====
      La base histórica vive en seed.json, junto a index.html. Se carga como
@@ -726,7 +742,7 @@
     const svg=$('chart'), W=340, HH=190, P={l:8,r:8,t:26,b:12};
     const pts=puntosRango();
     if(pts.length<2){
-      svg.innerHTML='<text x="170" y="95" text-anchor="middle" fill="#6E8B95" font-size="11" font-family="system-ui">Sin datos en este rango</text>';
+      svg.innerHTML='<text x="170" y="95" text-anchor="middle" style="fill:var(--muted)" font-size="11" font-family="system-ui">Sin datos en este rango</text>';
       $('readout').textContent=''; $('ax0').textContent=''; $('ax1').textContent=''; return;
     }
     const t0=pts[0].t, t1=Math.max(pts[pts.length-1].t, t0+3600), span=t1-t0;
@@ -739,7 +755,7 @@
     const x=t=>P.l+((t-t0)/span)*(W-P.l-P.r);
     const y=v=>P.t+(1-(v-mn)/(mx-mn))*(HH-P.t-P.b);
     const last=pts[pts.length-1];
-    const col = last.u>=HWM_U ? '#3FD2A0' : '#FF6B6B';
+    const col = last.u>=HWM_U ? 'var(--pos)' : 'var(--neg)';
 
     let gaps=0;
     const segs=pts.slice(1).map((p,i)=>{
@@ -747,21 +763,21 @@
       const hueco=(p.t-q.t)>1.6*86400 && rango!=='1d';
       if(hueco) gaps++;
       const previo = p.t < ENTRADA_S;                    // tramo anterior a tu entrada
-      const c = previo ? '#3E5A66' : col;
+      const c = previo ? 'var(--grey)' : col;
       return `<path d="M${x(q.t).toFixed(1)},${y(crec(q.u)).toFixed(1)} L${x(p.t).toFixed(1)},${y(crec(p.u)).toFixed(1)}"
-        fill="none" stroke="${c}" stroke-width="${previo?1.4:2}" stroke-linecap="round"
+        fill="none" style="stroke:${c}" stroke-width="${previo?1.4:2}" stroke-linecap="round"
         ${hueco?'stroke-dasharray="2 3" opacity=".5"':''}/>`;
     }).join('');
     $('gapinfo').textContent = gaps ? `${gaps} ${gaps===1?'tramo':'tramos'} en discontinuo: sin datos intermedios.` : '';
 
     const marcaEntrada = pts.some(p=>p.t>=ENTRADA_S) ? `
       <line x1="${P.l}" y1="${y(entradaY).toFixed(1)}" x2="${W-P.r}" y2="${y(entradaY).toFixed(1)}"
-            stroke="#F2A33C" stroke-width="1" stroke-dasharray="3 3" opacity=".75"/>
-      <text x="${W-P.r}" y="${(y(entradaY)-5).toFixed(1)}" text-anchor="end" fill="#8A5F22"
+            style="stroke:var(--amber)" stroke-width="1" stroke-dasharray="3 3" opacity=".75"/>
+      <text x="${W-P.r}" y="${(y(entradaY)-5).toFixed(1)}" text-anchor="end" style="fill:var(--amber-dim)"
             font-size="8" font-family="ui-monospace,monospace">mi entrada · 151,67 por unidad</text>` : '';
 
     svg.innerHTML=`${marcaEntrada}${segs}
-      <circle id="dot" cx="${x(last.t).toFixed(1)}" cy="${y(crec(last.u)).toFixed(1)}" r="3.4" fill="${col}"/>`;
+      <circle id="dot" cx="${x(last.t).toFixed(1)}" cy="${y(crec(last.u)).toFixed(1)}" r="3.4" style="fill:${col}"/>`;
     const f=RANGOS[rango].fmt;
     $('ax0').textContent=new Date(t0*1000).toLocaleString('es-ES',f);
     $('ax1').textContent=new Date(last.t*1000).toLocaleString('es-ES',f);
@@ -795,6 +811,21 @@
     }
   }
 
+  // la cifra grande nunca más ancha que la pantalla: si no cabe, se reduce
+  function ajustarNet(){
+    const el=$('net'); if(!el||!el.style) return;
+    const max=Math.min(58, (window.innerWidth||400)*0.135);
+    el.style.fontSize=max+'px';
+    const sw=el.scrollWidth, cw=el.clientWidth;
+    if(sw&&cw&&sw>cw) el.style.fontSize=Math.max(20, max*cw/sw*0.97)+'px';
+  }
+  if(window.addEventListener) window.addEventListener('resize',()=>ajustarNet());
+  function pintarTema(){
+    const dia=document.documentElement.dataset.tema==='dia';
+    const b=$('tema'); b.textContent=dia?'☾ Noche':'☀︎ Día';
+    b.setAttribute('aria-label',dia?'Cambiar a modo noche':'Cambiar a modo día');
+    const m=document.querySelector('meta[name="theme-color"]'); if(m&&m.setAttribute) m.setAttribute('content',dia?'#F3F6F7':'#17338C');
+  }
   function pintarEquiv(v){
     const otras=['USD','EUR','PYG'].filter(x=>x!==divActiva()&&tasa(x));
     const fd=d=>d?new Date(d+'T12:00:00Z').toLocaleDateString('es-ES',{day:'numeric',month:'short'}):'';
@@ -837,6 +868,7 @@
     $('total').textContent=usd(c.value);
     pintarEquiv(c.value);
     $('net').textContent=sg(c.net);
+    ajustarNet();
     $('net').className='num '+(c.net>=0?'pos':'neg');
     const days=Math.max(1,Math.round((ms/1000-ENTRADA_S)/86400));
     $('sub').innerHTML=`Neto <b class="${c.net>=0?'pos':'neg'}">${sgpc(c.net/PAID*100)}</b> `
@@ -988,6 +1020,13 @@
       + '</div>';
   };
   $('stamp').onclick=()=>refresh();
+  $('tema').onclick=()=>{
+    const dia=document.documentElement.dataset.tema!=='dia';
+    if(dia) document.documentElement.dataset.tema='dia'; else delete document.documentElement.dataset.tema;
+    try{ localStorage.setItem('knrad:tema',dia?'dia':'noche'); }catch(e){}
+    pintarTema(); draw();
+  };
+  pintarTema();
   $('divisas').onclick=e=>{
     const b=e.target.closest('button'); if(!b) return;
     DIV=b.dataset.c; try{ localStorage.setItem(DIV_KEY,DIV); }catch(e){}
