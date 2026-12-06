@@ -37,6 +37,16 @@
 
   .posicion{margin-top:18px}
   .posicion .eyebrow{margin-bottom:3px}
+  .posicion .fila{display:flex;justify-content:space-between;align-items:center;gap:10px}
+  .divisas{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden;flex:none}
+  .divisas button{background:none;border:0;color:var(--muted);padding:5px 11px;font-size:12px;
+                  font-family:var(--mono);cursor:pointer;min-width:40px}
+  .divisas button+button{border-left:1px solid var(--line)}
+  .divisas button[aria-pressed="true"]{background:var(--amber);color:#0A1218;font-weight:600}
+  .divisas button:focus-visible{outline:2px solid var(--amber);outline-offset:-2px}
+  .equiv{font-size:12px;color:var(--muted);margin-top:3px}
+  .equiv b{font-family:var(--mono);font-variant-numeric:tabular-nums;font-weight:550;color:var(--text)}
+  .equiv small{display:block;font-size:10.5px;opacity:.75;margin-top:1px}
   #total{font-size:23px;font-weight:600;color:var(--text)}
   #net{font-size:clamp(40px,13.5vw,58px);font-weight:600;line-height:.95;display:block;margin:10px 0 6px}
   .sub{font-size:13px;color:var(--muted)}
@@ -108,8 +118,14 @@
 </div>
 
 <div class="posicion">
-  <div class="eyebrow">Mi posición total</div>
+  <div class="fila">
+    <div class="eyebrow">Mi posición total</div>
+    <div class="divisas" id="divisas" role="group" aria-label="Divisa">
+      <button data-c="USD" aria-pressed="true">US$</button><button data-c="EUR" aria-pressed="false">€</button><button data-c="PYG" aria-pressed="false">₲</button>
+    </div>
+  </div>
   <div class="num" id="total">—</div>
+  <div class="equiv" id="equiv"></div>
 </div>
 <span class="num" id="net">—</span>
 <div class="sub" id="sub">—</div>
@@ -238,7 +254,7 @@
 
 <script>
 (() => {
-  const VERSION='v27';
+  const VERSION='v28';
 
   /* ===== datos de partida =====
      La base histórica vive en seed.json, junto a index.html. Se carga como
@@ -368,8 +384,24 @@
   const perpsGuardado=()=>{ const v=parseFloat(localStorage.getItem(PERPS_KEY)); return isFinite(v)?v:0; };
 
   const $=i=>document.getElementById(i);
-  const usd=n=>new Intl.NumberFormat('es-ES',{style:'currency',currency:'USD',maximumFractionDigits:2}).format(n||0);
-  const usd0=n=>new Intl.NumberFormat('es-ES',{style:'currency',currency:'USD',maximumFractionDigits:0}).format(n||0);
+  /* ===== divisas =====
+     Todo se calcula en dólares (la moneda del fondo) y solo se convierte al
+     mostrarlo, al tipo de cambio oficial del día: BCE para el euro, Banco
+     Central del Paraguay para el guaraní (vía api.frankfurter.dev).          */
+  const DIV_KEY='knrad:div', FX_KEY='knrad:fx';
+  let FX=null; try{ FX=JSON.parse(localStorage.getItem(FX_KEY)||'null'); }catch(e){}
+  let DIV=(()=>{ try{ return localStorage.getItem(DIV_KEY)||'USD'; }catch(e){ return 'USD'; } })();
+  const tasa=c=>c==='USD'?1:(FX&&FX[c]&&FX[c].r>0?FX[c].r:null);
+  const divActiva=()=>tasa(DIV)?DIV:'USD';
+  const enDivisa=(n,c,dec)=>{
+    const r=tasa(c)||1, cc=tasa(c)?c:'USD', d=cc==='PYG'?0:dec;
+    return new Intl.NumberFormat('es-ES',{style:'currency',currency:cc,
+      currencyDisplay:cc==='USD'?'symbol':'narrowSymbol',
+      minimumFractionDigits:d,maximumFractionDigits:d,useGrouping:'always'}).format((n||0)*r);
+  };
+  const usd=n=>enDivisa(n,divActiva(),2);         // en la divisa elegida
+  const usd0=n=>enDivisa(n,divActiva(),0);
+  const usdF=n=>enDivisa(n,'USD',2), usdF0=n=>enDivisa(n,'USD',0);  // siempre en dólares
   const pc=n=>new Intl.NumberFormat('es-ES',{minimumFractionDigits:2,maximumFractionDigits:2}).format(n||0)+' %';
   const un=n=>new Intl.NumberFormat('es-ES',{minimumFractionDigits:4,maximumFractionDigits:4}).format(n||0);
   const sgpc=n=>(n>=0?'+':'')+pc(n);
@@ -569,10 +601,10 @@
       pendiente={nav,pf,cash,parcial,perps};
       const cuando=new Date(ref.t*1000).toLocaleDateString('es-ES',{day:'numeric',month:'short'});
       $('warn').hidden=false;
-      $('warntxt').innerHTML=`El NAV leído (<b>${usd0(nav)}</b>) se aparta un `
-        +`<b>${sgpc(dif*100)}</b> del ${cuando} (${usd0(ref.u*ud)}), por encima del `
+      $('warntxt').innerHTML=`El NAV leído (<b>${usdF0(nav)}</b>) se aparta un `
+        +`<b>${sgpc(dif*100)}</b> del ${cuando} (${usdF0(ref.u*ud)}), por encima del `
         +`margen de ${pc(tope*100)} para ${dias.toFixed(1)} días. `
-        +`Posiciones ${usd0(pf)} + colateral ${cash===null?'no leído':usd0(cash)}. `
+        +`Posiciones ${usdF0(pf)} + colateral ${cash===null?'no leído':usdF0(cash)}. `
         +`Compruébalo en Polymarket y decide.`;
       log(`desviación ${(dif*100).toFixed(2)} % (margen ${(tope*100).toFixed(1)} %): pendiente de confirmar`);
       return false;
@@ -614,7 +646,7 @@
       if(!repetido) localStorage.setItem('knrad:ultpf', JSON.stringify({t:nowS(), total:cartera.total}));
       if(repetido||porProxy){
         const motivo = repetido
-          ? `las posiciones (${usd(cartera.total)}) son idénticas al céntimo a las de hace ${Math.round((nowS()-prev.t)/3600)} h: es una copia guardada, no una lectura de ahora`
+          ? `las posiciones (${usdF(cartera.total)}) son idénticas al céntimo a las de hace ${Math.round((nowS()-prev.t)/3600)} h: es una copia guardada, no una lectura de ahora`
           : `la respuesta de Polymarket llegó por ${cartera.via}, que puede servir datos antiguos`;
         log((repetido?'DATO REPETIDO':'VÍA PROXY')+': no registro');
         pendiente={nav,pf,cash,parcial:cash===null,perps};
@@ -763,15 +795,53 @@
     }
   }
 
+  function pintarEquiv(v){
+    const otras=['USD','EUR','PYG'].filter(x=>x!==divActiva()&&tasa(x));
+    const fd=d=>d?new Date(d+'T12:00:00Z').toLocaleDateString('es-ES',{day:'numeric',month:'short'}):'';
+    const fuentes=['EUR','PYG'].filter(x=>tasa(x)).map(x=>`1 US$ = ${x==='PYG'?FX[x].r.toLocaleString('es-ES',{maximumFractionDigits:0})+' ₲':FX[x].r.toLocaleString('es-ES',{minimumFractionDigits:4,maximumFractionDigits:4})+' €'} · ${FX[x].src} ${fd(FX[x].d)}`);
+    $('equiv').innerHTML = otras.length
+      ? '≈ '+otras.map(x=>`<b>${enDivisa(v,x,x==='USD'?2:0)}</b>`).join(' · ')
+        +(fuentes.length?`<small>${fuentes.join(' · ')}</small>`:'')
+        +(DIV!==divActiva()?`<small style="color:var(--amber-dim)">Sin tipo de cambio para ${DIV} todavía: se muestra en dólares.</small>`:'')
+      : '<small>Tipo de cambio pendiente de consultar.</small>';
+    [...$('divisas').children].forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.c===DIV)));
+  }
+  async function cargarFX(forzar){
+    if(!forzar && FX && nowS()-FX.t<6*3600 && FX.EUR && FX.PYG) return;
+    const nuevo=Object.assign({},FX||{}); let algo=false;
+    for(const [c,prov,nombre] of [['EUR','ECB','BCE'],['PYG','BCP','BCP']]){
+      try{
+        const r=await fetch(`https://api.frankfurter.dev/v2/rate/USD/${c}?providers=${prov}`,{cache:'no-store'});
+        if(!r.ok) throw new Error('HTTP '+r.status);
+        const j=await r.json();
+        if(!(j&&j.rate>0)) throw new Error('sin tipo');
+        nuevo[c]={r:j.rate,d:j.date,src:nombre}; algo=true;
+        log(`cambio ${c}: ${j.rate} (${nombre} ${j.date})`);
+      }catch(e){ log(`cambio ${c} (${nombre}): ${e.message}`); }
+    }
+    if(!algo || !nuevo.EUR || !nuevo.PYG){          // respaldo: tipo de mercado diario
+      try{
+        const r=await fetch('https://open.er-api.com/v6/latest/USD',{cache:'no-store'});
+        const j=await r.json();
+        const d=j.time_last_update_unix?new Date(j.time_last_update_unix*1000).toISOString().slice(0,10):null;
+        ['EUR','PYG'].forEach(c=>{ if(!(nuevo[c]&&nuevo[c].src!=='mercado')&&j.rates&&j.rates[c]>0){
+          nuevo[c]={r:j.rates[c],d,src:'mercado'}; algo=true; log(`cambio ${c}: ${j.rates[c]} (respaldo)`); } });
+      }catch(e){ log('cambio respaldo: '+e.message); }
+    }
+    if(algo){ nuevo.t=nowS(); FX=nuevo; try{ localStorage.setItem(FX_KEY,JSON.stringify(FX)); }catch(e){} render(); }
+  }
+
   /* ===== render ===== */
   function render(){
     const cur=H[H.length-1], ms=Date.now(), c=calc(cur.u,ms);
     $('total').textContent=usd(c.value);
+    pintarEquiv(c.value);
     $('net').textContent=sg(c.net);
     $('net').className='num '+(c.net>=0?'pos':'neg');
     const days=Math.max(1,Math.round((ms/1000-ENTRADA_S)/86400));
     $('sub').innerHTML=`Neto <b class="${c.net>=0?'pos':'neg'}">${sgpc(c.net/PAID*100)}</b> `
-      +`sobre <b>${usd(PAID)}</b> · ${days} ${days===1?'día':'días'} dentro`;
+      +`sobre <b>${usd(PAID)}</b> · ${days} ${days===1?'día':'días'} dentro`
+      +` · <b class="${c.net>=0?'pos':'neg'}">${sg(c.net/days*30)}</b> al mes`;
 
     const r=c.net/PAID, ann=(Math.pow(1+r,365/days)-1)*100;
     $('ann').innerHTML=`<span>Rendimiento anual neto</span>`
@@ -828,7 +898,9 @@
       <div class="row"><span class="lbl">Performance fee 20 %<small>${gain?'devengado a día de hoy':'no se devenga: recuperar pérdidas no paga fee'}</small></span>
         <span class="val ${c.perf?'neg':''}">${c.perf?'−'+usd(c.perf):usd(0)}</span></div>
       <div class="row final"><span class="lbl">Mi neto</span>
-        <span class="val ${c.net>=0?'pos':'neg'}">${sg(c.net)}</span></div>`;
+        <span class="val ${c.net>=0?'pos':'neg'}">${sg(c.net)}</span></div>
+      <div class="row"><span class="lbl">Mi neto por mes<small>${sg(c.net)} ÷ ${days} días × 30</small></span>
+        <span class="val ${c.net>=0?'pos':'neg'}">${sg(c.net/days*30)}</span></div>`;
 
     $('note').innerHTML=`${H.length} lecturas · ${SEED.length} de base `
       +`(${semillaExterna?'seed.json':'incrustadas'}). `
@@ -909,13 +981,19 @@
           const post=f.t>=ENT;
           return `<div style="font-size:11px;padding:6px 0;border-bottom:1px solid var(--line);color:${post?'var(--amber)':'var(--muted)'}">`
             +`<b style="font-family:var(--mono)">${d.toLocaleDateString('es-ES')}</b> · ${f.tipo}`
-            +` · ${f.size?f.size.toFixed(2)+' part.':''}${f.usdc?' · <b>'+usd0(f.usdc)+'</b>':''}`
+            +` · ${f.size?f.size.toFixed(2)+' part.':''}${f.usdc?' · <b>'+usdF0(f.usdc)+'</b>':''}`
             +`${post?' · <b>posterior a tu entrada</b>':''}`
             +`<br><span style="opacity:.8">${esc(f.titulo).slice(0,70)}</span></div>`;
         }).join('')
       + '</div>';
   };
   $('stamp').onclick=()=>refresh();
+  $('divisas').onclick=e=>{
+    const b=e.target.closest('button'); if(!b) return;
+    DIV=b.dataset.c; try{ localStorage.setItem(DIV_KEY,DIV); }catch(e){}
+    render();
+    if(!tasa(DIV)) cargarFX(true);
+  };
   $('acepta').onclick=()=>{
     if(!pendiente) return;
     const t=nowS();
@@ -960,7 +1038,7 @@
     const n=parseNum($('sidev').value); if(n===null||n<0) return;
     localStorage.setItem(SIDE_KEY,String(n));
     $('cashres').innerHTML=n>0
-      ? `<span class="pos">Restando ${usd(n)} del NAV.</span>`
+      ? `<span class="pos">Restando ${usdF(n)} del NAV.</span>`
       : '<span class="pos">Side pocket liquidado: ya no se resta nada.</span>';
     refresh();
   };
@@ -974,12 +1052,12 @@
   $('perpssave').onclick=()=>{
     const n=parseNum($('perpsv').value); if(n===null||n<0) return;
     localStorage.setItem(PERPS_KEY,String(n));
-    $('cashres').innerHTML=`<span class="pos">Perps fijado en ${usd(n)}.</span>`; refresh();
+    $('cashres').innerHTML=`<span class="pos">Perps fijado en ${usdF(n)}.</span>`; refresh();
   };
   $('cashsave').onclick=()=>{
     const n=parseNum($('cashv').value); if(n===null||n<0) return;
     localStorage.setItem(CASH_KEY,String(n));
-    $('cashres').innerHTML=`<span class="pos">Efectivo fijado en ${usd(n)}.</span>`; refresh();
+    $('cashres').innerHTML=`<span class="pos">Efectivo fijado en ${usdF(n)}.</span>`; refresh();
   };
   $('exp').onclick=()=>{
     const blob=new Blob([JSON.stringify({v:2,app:'knradFund',exportado:new Date().toISOString(),hist:H},null,1)],
@@ -1035,7 +1113,7 @@
   // cargaba al reiniciar el histórico, por eso el pie decía «incrustadas»)
   (async()=>{ load(); render();
     if(await cargarSemilla()){ load(); render(); }
-    refresh(); })();
+    refresh(); cargarFX(); })();
   if('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(()=>{});
 })();
 </script>
