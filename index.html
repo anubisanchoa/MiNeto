@@ -199,7 +199,7 @@
       <input id="cashv" inputmode="decimal">
       <button id="cashsave">Fijar</button>
     </div>
-    <p><b>Side pocket</b> (MOU §6). La posición no listada «Yes — Other» del Nobel, 6.462,88 participaciones, es 100 % del gestor y queda fuera del NAV. La API de Polymarket ya la deja fuera sola, porque no tiene precio: no hay que hacer nada. Los candidatos listados sí son parte del fondo común y te corresponden (§6.2).</p>
+    <p><b>Side pocket</b> (MOU §6). Dinero del gestor que esté en el monedero pero fuera del fondo y haya que restar del NAV. Los 6.462,88 $ del Nobel se reinvirtieron el 9 oct (MOU §6.6) y ya son unidades: aquí va 0 salvo que aparezca otro.</p>
     <p>Este campo es para <b>futuros</b> side pockets con capital común (§6.4). Vacío = nada excluido, que es lo correcto hoy.</p>
     <div class="manual" style="margin-top:0">
       <label for="exclv">Excluir</label>
@@ -213,7 +213,7 @@
       <button id="sidesave">Fijar</button>
     </div>
 
-    <p style="margin-top:14px"><b>Unidades totales del fondo.</b> Tu porcentaje sale de dividir tus 139,3090 unidades entre este número. Solo cambia si se emiten unidades nuevas —por ejemplo si el gestor reinvierte el side pocket (MOU §6.6)— o si alguien amortiza. Si no ha pasado nada, déjalo como está.</p>
+    <p style="margin-top:14px"><b>Unidades totales del fondo.</b> Tu porcentaje sale de dividir tus 139,3090 unidades entre este número. Desde el 9 oct son 613,1496: 573,2446 más las 39,9050 que recibió el gestor al reinvertir el side pocket a 161,96. Solo cambia si entra o sale dinero de alguien.</p>
     <div class="manual" style="margin-top:0">
       <label for="unitsv">Unidades</label>
       <input id="unitsv" inputmode="decimal">
@@ -238,32 +238,77 @@
 
 <script>
 (() => {
-  const VERSION='v26';
+  const VERSION='v27';
 
   /* ===== datos de partida =====
      La base histórica vive en seed.json, junto a index.html. Se carga como
      cimiento: cualquier lectura propia guardada en el móvil tiene prioridad
      sobre ella, así que actualizar seed.json nunca pisa tus datos.          */
-  // Base histórica incrustada: 2 ene – 23 ago 2026. Reconstruida del PnL de
-  // Polymarket hasta el 14.08 y exacta desde el 16.08. seed.json, si está
-  // disponible, la sustituye; si no, esto garantiza que la app arranca con año.
+  // Base histórica incrustada (v27): valor por unidad. 1 ene – 24 nov 2026 sale
+  // del saldo del monedero en betmoar sin depósitos ni retiradas y sin los
+  // candidatos sucesores del Nobel (serie del gestor, un punto diario). Hasta el
+  // 9 oct 09:00 UTC, NAV ÷ 573,2446; desde entonces, NAV ÷ 613,1496.
   const SEED_MINIMO=[
-    [1767225600,100.0],[1767268800,100],[1767312000,100.0488],
-    [1768348800,98.1704],[1768780800,99.6672],[1769817600,102.6717],
-    [1771027200,104.9873],[1772409600,101.5346],[1772755200,103.7181],
-    [1772841600,104.6283],[1773100800,124.9709],[1773619200,114.0469],
-    [1775606400,118.8108],[1777420800,117.5974],[1778371200,124.1017],
-    [1778803200,127.425],[1780012800,131.8474],[1780358400,133.9987],
-    [1780704000,130.4498],[1781481600,131.6812],[1782172800,138.7583],
-    [1783987200,142.847],[1784592000,143.9223],[1784764800,144.3046],
-    [1784937600,145.9362],[1785283200,147.8898],[1785369600,147.5957],
-    [1785542400,148.4408],[1785715200,149.8944],[1785888000,149.9011],
-    [1785974400,150.1623],[1786233600,150.2079],[1786492800,150.5896],
-    [1786665600,150.9956],[1786881600,151.67],[1786968000,151.33],
-    [1787054400,151.2],[1787140800,151.43],[1787227200,151.39],
-    [1787313600,151.85],[1787391615,151.77061458057],[1787400000,151.72845666128381],
-    [1787402987,152.0170167229258],[1787436221,152.14498635180527],[1787484251,152.22156486163087],
-    [1787499916,152.1620888902833]
+    [1767225600,104.81],[1767312000,104.8],[1767398400,105.04],[1767484800,105.19],[1767571200,105.11],[1767657600,104.73],
+    [1767744000,104.48],[1767830400,104.22],[1767916800,103.97],[1768003200,103.79],[1768089600,103.87],[1768176000,103.64],
+    [1768262400,102.92],[1768348800,102.95],[1768435200,102.9],[1768521600,103.25],[1768608000,103.46],[1768694400,103.55],
+    [1768780800,104.57],[1768867200,105.37],[1768953600,105.45],[1769040000,105.66],[1769126400,105.67],[1769212800,106.21],
+    [1769299200,106.12],[1769385600,106.22],[1769472000,106.21],[1769558400,106.46],[1769644800,106.75],[1769731200,107.4],
+    [1769817600,107.72],[1769904000,107.74],[1769990400,107.99],[1770076800,108.75],[1770163200,108.83],[1770249600,108.64],
+    [1770336000,108.81],[1770422400,109.15],[1770508800,109.42],[1770595200,110.4],[1770681600,110.69],[1770768000,110.26],
+    [1770854400,110.15],[1770940800,110.17],[1771027200,110.37],[1771113600,110.54],[1771200000,108.01],[1771286400,108.0],
+    [1771372800,108.09],[1771459200,107.65],[1771545600,107.72],[1771632000,107.91],[1771718400,108.04],[1771804800,108.08],
+    [1771891200,108.13],[1771977600,108.16],[1772064000,108.32],[1772150400,112.37],[1772236800,111.99],[1772323200,106.86],
+    [1772409600,106.53],[1772496000,106.64],[1772582400,106.72],[1772668800,107.21],[1772755200,109.36],[1772841600,110.08],
+    [1772928000,108.85],[1773014400,116.11],[1773100800,116.17],[1773187200,117.09],[1773273600,117.08],[1773360000,117.24],
+    [1773446400,117.48],[1773532800,117.12],[1773619200,117.16],[1773705600,116.9],[1773792000,117.15],[1773878400,117.63],
+    [1773964800,117.65],[1774051200,117.63],[1774137600,117.54],[1774224000,118.41],[1774310400,119.29],[1774396800,118.95],
+    [1774483200,119.22],[1774569600,119.14],[1774656000,119.65],[1774742400,119.73],[1774828800,119.68],[1774915200,119.85],
+    [1775001600,120.19],[1775088000,121.18],[1775174400,120.56],[1775260800,121.11],[1775347200,116.33],[1775433600,116.23],
+    [1775520000,116.23],[1775606400,115.23],[1775692800,114.88],[1775779200,115.24],[1775865600,114.92],[1775952000,114.51],
+    [1776038400,114.03],[1776124800,114.97],[1776211200,115.08],[1776297600,115.39],[1776384000,114.72],[1776470400,115.63],
+    [1776556800,115.2],[1776643200,114.99],[1776729600,115.67],[1776816000,114.85],[1776902400,115.49],[1776988800,115.98],
+    [1777075200,116.33],[1777161600,116.23],[1777248000,116.0],[1777334400,115.46],[1777420800,113.58],[1777507200,114.48],
+    [1777593600,114.41],[1777680000,115.03],[1777766400,114.53],[1777852800,114.74],[1777939200,114.21],[1778025600,115.23],
+    [1778112000,117.12],[1778198400,116.85],[1778284800,117.12],[1778371200,116.71],[1778457600,116.39],[1778544000,118.51],
+    [1778630400,116.83],[1778716800,117.7],[1778803200,118.28],[1778889600,118.8],[1778976000,119.01],[1779062400,119.17],
+    [1779148800,120.12],[1779235200,119.13],[1779321600,119.0],[1779408000,118.37],[1779494400,119.67],[1779580800,123.31],
+    [1779667200,122.33],[1779753600,121.94],[1779840000,123.12],[1779926400,122.96],[1780012800,123.03],[1780099200,122.96],
+    [1780185600,122.69],[1780272000,125.04],[1780358400,125.92],[1780444800,125.67],[1780531200,124.58],[1780617600,125.49],
+    [1780704000,125.67],[1780790400,125.73],[1780876800,126.16],[1780963200,126.78],[1781049600,126.51],[1781136000,125.89],
+    [1781222400,126.15],[1781308800,126.3],[1781395200,126.18],[1781481600,127.72],[1781568000,127.32],[1781654400,127.69],
+    [1781740800,128.67],[1781827200,130.26],[1781913600,130.84],[1782000000,133.44],[1782086400,134.8],[1782172800,136.11],
+    [1782259200,136.46],[1782345600,135.9],[1782432000,136.51],[1782518400,136.71],[1782604800,137.41],[1782691200,137.18],
+    [1782777600,137.89],[1782864000,138.62],[1782950400,138.75],[1783036800,139.08],[1783123200,138.84],[1783209600,138.99],
+    [1783296000,138.68],[1783382400,138.66],[1783468800,139.49],[1783555200,139.52],[1783641600,139.66],[1783728000,139.91],
+    [1783814400,139.94],[1783900800,140.04],[1783987200,140.94],[1784073600,140.76],[1784160000,140.83],[1784246400,141.66],
+    [1784332800,141.59],[1784419200,140.52],[1784505600,140.31],[1784592000,145.05],[1784678400,145.32],[1784764800,145.36],
+    [1784851200,145.29],[1784937600,145.51],[1785024000,145.75],[1785110400,146.12],[1785196800,146.83],[1785283200,147.56],
+    [1785369600,147.15],[1785456000,147.4],[1785542400,148.19],[1785628800,149.8],[1785715200,149.61],[1785801600,149.33],
+    [1785888000,149.57],[1785974400,149.91],[1786060800,149.91],[1786147200,149.72],[1786233600,149.96],[1786320000,150.29],
+    [1786406400,150.66],[1786492800,150.37],[1786579200,150.2],[1786665600,150.9],[1786752000,150.71],[1786838400,151.37],
+    [1786924800,151.73],[1787011200,151.28],[1787097600,151.16],[1787184000,151.42],[1787270400,151.61],[1787356800,151.59],
+    [1787443200,152.15],[1787529600,151.89],[1787616000,152.16],[1787702400,152.22],[1787788800,152.76],[1787875200,151.4],
+    [1787961600,151.49],[1788048000,151.56],[1788134400,151.78],[1788220800,151.45],[1788307200,151.66],[1788393600,151.62],
+    [1788480000,152.5],[1788566400,152.05],[1788652800,151.96],[1788739200,152.63],[1788825600,153.58],[1788912000,153.05],
+    [1788998400,153.56],[1789106400,152.85],[1789171200,153.78],[1789257600,153.03],[1789344000,152.77],[1789430400,153.05],
+    [1789516800,152.48],[1789603200,154.18],[1789689600,153.24],[1789776000,153.2],[1789862400,156.05],[1789948800,156.62],
+    [1790035200,158.82],[1790121600,159.18],[1790208000,158.53],[1790294400,158.84],[1790380800,159.12],[1790467200,159.49],
+    [1790553600,159.5],[1790640000,160.19],[1790726400,160.75],[1790812800,160.78],[1790899200,160.23],[1790985600,160.55],
+    [1791072000,161.78],[1791158400,162.43],[1791244800,164.96],[1791331200,163.78],[1791417600,162.02],[1791504000,164.83],
+    [1791547200,161.88],[1791590400,162.17],[1791676800,162.15],[1791763200,162.16],[1791849600,161.54],[1791936000,162.2],
+    [1792022400,161.67],[1792108800,159.98],[1792195200,159.61],[1792281600,158.6],[1792368000,159.46],[1792454400,160.13],
+    [1792540800,161.97],[1792627200,161.08],[1792713600,161.7],[1792800000,162.2],[1792886400,162.78],[1792972800,164.77],
+    [1793059200,167.05],[1793145600,167.76],[1793232000,167.39],[1793318400,167.39],[1793404800,169.3],[1793491200,169.59],
+    [1793577600,169.44],[1793664000,169.47],[1793750400,169.59],[1793836800,176.92],[1793923200,176.58],[1794009600,175.95],
+    [1794096000,175.93],[1794182400,176.45],[1794268800,176.55],[1794355200,177.21],[1794441600,176.87],[1794528000,177.22],
+    [1794614400,176.87],[1794700800,175.88],[1794787200,175.52],[1794873600,175.1],[1794960000,175.71],[1795046400,175.51],
+    [1795132800,176.21],[1795219200,176.16],[1795305600,176.48],[1795392000,176.67],[1795478400,177.66],[1795521600,178.26],
+    [1795543200,178.52],[1795558959,178.8762],[1795608000,178.6387],[1795714071,178.7889],[1795716246,178.766],[1795784828,179.4366],
+    [1795830771,179.2763],[1795916808,179.2488],[1795952324,180.304],[1795986239,185.6734],[1795993092,186.647],[1796000470,186.1049],
+    [1796004097,186.0989],[1796005687,186.2044],[1796047355,186.9149],[1796062268,187.1812],[1796078113,186.7709],[1796101319,186.7653],
+    [1796135908,185.821],[1796145901,185.9047],[1796231060,185.7065],[1796233894,185.6019],[1796355769,186.0882],[1796442327,186.2661],
+    [1796468762,186.752],[1796481547,187.946],[1796509570,187.4404],[1796567945,187.6606]
   ].map(([t,u])=>({t,u}));
   let SEED=SEED_MINIMO.slice(), semillaExterna=false;
   const ENTRADA='2026-08-16';
@@ -276,8 +321,13 @@
   const UNIDADES_BASE=NAV_ENTRADA/HWM_U;// 573,2446 · las del fondo el día de tu entrada
   // El total cambia si se emiten unidades nuevas (p. ej. si el gestor reinvierte
   // los 6.462,88 del side pocket, MOU §6.6) o si alguien amortiza. Editable.
+  // 9 oct 2026 09:00 UTC: el gestor deja dentro los 6.462,88 $ del side pocket y
+  // recibe 39,9050 unidades nuevas a 161,96 (MOU §6.6). Desde ahí hay 613,1496.
+  const T_REINV=1791536400, UNIDADES_REINV=613.1496;
+  const SEED_FIN=1795558959;            // última lectura de la serie de betmoar
   const totalUnidades=()=>{ const v=parseFloat(localStorage.getItem(UNITS_KEY));
-                            return isFinite(v)&&v>0?v:UNIDADES_BASE; };
+                            return isFinite(v)&&v>0?v:UNIDADES_REINV; };
+  const unidadesEn=t=>t<T_REINV?UNIDADES_BASE:totalUnidades();
   const fraccion=()=>MIS_UNIDADES/totalUnidades();
   // dólares de NAV por punto de índice: antes de tu entrada el fondo era más pequeño
   const PRE_UNITS=433.94;
@@ -313,7 +363,7 @@
   // gestor. Se resta del NAV hasta que lo retire (baja el saldo solo -> poner 0)
   // o lo reinvierta (poner 0 y subir las unidades totales).
   const sidePendiente=()=>{ const v=localStorage.getItem(SIDE_KEY);
-                            const n=v===null?6462.88:parseFloat(v);
+                            const n=v===null?0:parseFloat(v);
                             return isFinite(n)&&n>0?n:0; };
   const perpsGuardado=()=>{ const v=parseFloat(localStorage.getItem(PERPS_KEY)); return isFinite(v)?v:0; };
 
@@ -334,8 +384,8 @@
 
   /* ===== cálculo ===== */
   function calc(u, ms){
-    const nav=u*TOTAL_UNITS;                       // NAV que corresponde a este índice
-    const gross=fraccion()*nav;                    // valor bruto de tu participación
+    const nav=u*totalUnidades();                   // NAV del fondo con este valor por unidad
+    const gross=MIS_UNIDADES*u;                    // tus 139,3090 unidades × valor por unidad
     let mgmt=0, mgmtDays=0;
     if(ms>=MGMT_FROM){
       const ys=Date.UTC(new Date(ms).getUTCFullYear(),0,1);
@@ -362,6 +412,19 @@
       if(Array.isArray(viejo)&&viejo.length&&!saved.length)
         saved=viejo.filter(p=>p&&p.d&&isFinite(p.u)).map(p=>({t:dS(p.d),u:p.u}));
     }catch(e){}
+    // v27: lo guardado hasta el 24 nov lo sustituye la serie de betmoar; lo
+    // posterior estaba en la base vieja, (NAV − 6.462,88) ÷ 573,2446, y se pasa
+    // a NAV ÷ 613,1496. Se hace una sola vez.
+    if(localStorage.getItem('knrad:mig27')!=='1'){
+      saved=saved.filter(p=>p&&p.t>SEED_FIN)
+                 .map(p=>({t:p.t,u:(p.u*UNIDADES_BASE+6462.88)/UNIDADES_REINV}));
+      try{
+        localStorage.setItem(HKEY,JSON.stringify(saved));
+        localStorage.setItem(SIDE_KEY,'0');
+        localStorage.setItem(UNITS_KEY,String(UNIDADES_REINV));
+        localStorage.setItem('knrad:mig27','1');
+      }catch(e){}
+    }
     const m=new Map(SEED.map(p=> p.t ? [p.t,p.u] : [dS(p.d),p.u]));
     saved.forEach(p=>{ if(p&&isFinite(p.t)&&isFinite(p.u)&&p.u>0) m.set(p.t,p.u); });
     H=[...m.entries()].map(([t,u])=>({t,u})).sort((a,b)=>a.t-b.t);
@@ -378,7 +441,8 @@
       const r=await fetch('seed.json',{cache:'no-cache'});
       if(!r.ok) throw new Error('HTTP '+r.status);
       const j=await r.json();
-      const arr=Array.isArray(j)?j:(j.hist||[]);
+      if(!j||Array.isArray(j)||!(j.v>=27)) throw new Error('versión antigua, uso la incrustada');
+      const arr=j.hist||[];
       const ok=arr.filter(p=>p&&isFinite(p.u)&&p.u>0&&(isFinite(p.t)||p.d));
       if(ok.length){ SEED=ok; semillaExterna=true; log(`seed.json: ${ok.length} lecturas de base`); return true; }
     }catch(e){ log('seed.json: '+e.message); }
@@ -497,7 +561,7 @@
     const ahora=nowS();
     const previos=H.filter(p=>p.t < ahora-3600);
     const ref=previos.length?previos[previos.length-1]:H[H.length-1];
-    const dif=(nav-ref.u*TOTAL_UNITS)/(ref.u*TOTAL_UNITS);
+    const ud=totalUnidades(), dif=(nav-ref.u*ud)/(ref.u*ud);
     const dias=Math.max(0,(ahora-ref.t)/86400);
     // margen: 3 % de partida más 2,5 % por cada día sin lectura, tope 25 %
     const tope=Math.min(0.25, 0.03 + 0.025*dias);
@@ -506,14 +570,14 @@
       const cuando=new Date(ref.t*1000).toLocaleDateString('es-ES',{day:'numeric',month:'short'});
       $('warn').hidden=false;
       $('warntxt').innerHTML=`El NAV leído (<b>${usd0(nav)}</b>) se aparta un `
-        +`<b>${sgpc(dif*100)}</b> del ${cuando} (${usd0(ref.u*TOTAL_UNITS)}), por encima del `
+        +`<b>${sgpc(dif*100)}</b> del ${cuando} (${usd0(ref.u*ud)}), por encima del `
         +`margen de ${pc(tope*100)} para ${dias.toFixed(1)} días. `
         +`Posiciones ${usd0(pf)} + colateral ${cash===null?'no leído':usd0(cash)}. `
         +`Compruébalo en Polymarket y decide.`;
       log(`desviación ${(dif*100).toFixed(2)} % (margen ${(tope*100).toFixed(1)} %): pendiente de confirmar`);
       return false;
     }
-    put(ahora, nav/TOTAL_UNITS);
+    put(ahora, nav/totalUnidades());
     localStorage.setItem(SRC_KEY, parcial?'parcial':'auto');
     localStorage.setItem('knrad:comp', JSON.stringify({t:ahora,pf,cash,parcial,perps}));
     $('warn').hidden=true; pendiente=null;
@@ -540,7 +604,7 @@
       log(`tu base = ${pf.toFixed(2)} posiciones + ${usado.toFixed(2)} colateral`
           +(side?` − ${side.toFixed(2)} side pocket`:'')
           +(perps?` + ${perps.toFixed(2)} perps`:'')
-          +` = ${nav.toFixed(2)} → ${(nav/TOTAL_UNITS).toFixed(2)}`);
+          +` = ${nav.toFixed(2)} ÷ ${totalUnidades().toFixed(4)} = ${(nav/totalUnidades()).toFixed(2)} por unidad`);
       log(`fondo entero (con excluidas) = ${navFondo.toFixed(2)}`);
       // ¿dato viejo? El valor de 100 mercados nunca se repite al céntimo pasados
       // unos minutos: si se repite, es una copia guardada, no una lectura.
@@ -576,6 +640,8 @@
 
   /* ===== histórico del fondo ===== */
   async function backfill(){
+    $('bfres').innerHTML='<span style="color:var(--amber-dim)">Desactivado desde la v27: el histórico sale de seed.json (saldo de betmoar). El PnL de Polymarket da saltos falsos con las conversiones.</span>';
+    return;
     LOG=[]; log(`— búsqueda de histórico · ${VERSION} —`);
     $('bfres').textContent='Probando…';
     for(const url of HIST_CANDIDATOS){
@@ -598,6 +664,11 @@
     }
     $('bfres').innerHTML='<span class="neg">Ninguna dirección respondió. Mira el diagnóstico y pásamelo.</span>';
   }
+
+  // valor por unidad el 1 de enero según la serie (104,81, no 100)
+  const u1ene=()=>{ const ys=Math.floor(Date.UTC(2026,0,1)/1000);
+                    const p=H.find(x=>x.t>=ys); return p?p.u:100; };
+  const crec=u=>(u/u1ene()-1)*100;
 
   /* ===== gráfica ===== */
   const RANGOS={
@@ -627,8 +698,8 @@
       $('readout').textContent=''; $('ax0').textContent=''; $('ax1').textContent=''; return;
     }
     const t0=pts[0].t, t1=Math.max(pts[pts.length-1].t, t0+3600), span=t1-t0;
-    const ys=pts.map(p=>p.u-100);                       // crecimiento del fondo en %
-    const entradaY=HWM_U-100;
+    const ys=pts.map(p=>crec(p.u));                     // crecimiento del fondo en % desde el 1 ene
+    const entradaY=crec(HWM_U);
     let mn=Math.min(...ys), mx=Math.max(...ys);
     if(pts.some(p=>p.t>=ENTRADA_S)){ mn=Math.min(mn,entradaY); mx=Math.max(mx,entradaY); }
     if(mx===mn){ mx+=0.5; mn-=0.5; }
@@ -645,7 +716,7 @@
       if(hueco) gaps++;
       const previo = p.t < ENTRADA_S;                    // tramo anterior a tu entrada
       const c = previo ? '#3E5A66' : col;
-      return `<path d="M${x(q.t).toFixed(1)},${y(q.u-100).toFixed(1)} L${x(p.t).toFixed(1)},${y(p.u-100).toFixed(1)}"
+      return `<path d="M${x(q.t).toFixed(1)},${y(crec(q.u)).toFixed(1)} L${x(p.t).toFixed(1)},${y(crec(p.u)).toFixed(1)}"
         fill="none" stroke="${c}" stroke-width="${previo?1.4:2}" stroke-linecap="round"
         ${hueco?'stroke-dasharray="2 3" opacity=".5"':''}/>`;
     }).join('');
@@ -655,10 +726,10 @@
       <line x1="${P.l}" y1="${y(entradaY).toFixed(1)}" x2="${W-P.r}" y2="${y(entradaY).toFixed(1)}"
             stroke="#F2A33C" stroke-width="1" stroke-dasharray="3 3" opacity=".75"/>
       <text x="${W-P.r}" y="${(y(entradaY)-5).toFixed(1)}" text-anchor="end" fill="#8A5F22"
-            font-size="8" font-family="ui-monospace,monospace">mi entrada +51,67 %</text>` : '';
+            font-size="8" font-family="ui-monospace,monospace">mi entrada · 151,67 por unidad</text>` : '';
 
     svg.innerHTML=`${marcaEntrada}${segs}
-      <circle id="dot" cx="${x(last.t).toFixed(1)}" cy="${y(last.u-100).toFixed(1)}" r="3.4" fill="${col}"/>`;
+      <circle id="dot" cx="${x(last.t).toFixed(1)}" cy="${y(crec(last.u)).toFixed(1)}" r="3.4" fill="${col}"/>`;
     const f=RANGOS[rango].fmt;
     $('ax0').textContent=new Date(t0*1000).toLocaleString('es-ES',f);
     $('ax1').textContent=new Date(last.t*1000).toLocaleString('es-ES',f);
@@ -670,13 +741,13 @@
       let b=0,bd=Infinity;
       pts.forEach((p,i)=>{const d=Math.abs(x(p.t)-px); if(d<bd){bd=d;b=i;}});
       const dot=svg.querySelector('#dot');
-      if(dot){dot.setAttribute('cx',x(pts[b].t).toFixed(1));dot.setAttribute('cy',y(pts[b].u-100).toFixed(1));}
+      if(dot){dot.setAttribute('cx',x(pts[b].t).toFixed(1));dot.setAttribute('cy',y(crec(pts[b].u)).toFixed(1));}
       leer(b);
     };
     svg.onpointermove=mover; svg.ontouchmove=mover;
     svg.onpointerleave=()=>{
       const dot=svg.querySelector('#dot');
-      if(dot){dot.setAttribute('cx',x(last.t).toFixed(1));dot.setAttribute('cy',y(last.u-100).toFixed(1));}
+      if(dot){dot.setAttribute('cx',x(last.t).toFixed(1));dot.setAttribute('cy',y(crec(last.u)).toFixed(1));}
       leer(pts.length-1);
     };
     function leer(i){
@@ -685,7 +756,7 @@
         ? d.toLocaleTimeString('es-ES',{hour:'2-digit',minute:'2-digit'})
         : d.toLocaleDateString('es-ES',{day:'numeric',month:'short'})
           + (rango==='1w' ? ' '+d.toLocaleTimeString('es-ES',{hour:'2-digit',minute:'2-digit'}) : '');
-      const fondo=`<b style="color:var(--text)">${sgpc(p.u-100)}</b>`;
+      const fondo=`<b style="color:var(--text)">${sgpc(crec(p.u))}</b>`;
       const mio = p.t>=ENTRADA_S-43200
         ? ` · mi neto <b class="${calc(p.u,p.t*1000).net>=0?'pos':'neg'}">${sg(calc(p.u,p.t*1000).net)}</b>` : '';
       $('readout').innerHTML=`${cuando} · fondo ${fondo}${mio}`;
@@ -742,11 +813,11 @@
     }catch(e){}
 
     $('fall').innerHTML=`
-      <div class="row"><span class="lbl">Fondo desde el 1.1.2026<small>base de tu parte ${usd0(c.nav)}</small></span>
-        <span class="val ${c.u>=100?'pos':'neg'}">${sgpc(c.u-100)}</span></div>
+      <div class="row"><span class="lbl">Fondo desde el 1.1.2026<small>NAV ${usd0(c.nav)} · ${un(totalUnidades())} unidades</small></span>
+        <span class="val ${crec(c.u)>=0?'pos':'neg'}">${sgpc(crec(c.u))}</span></div>
       ${comp}${bloqueSide}${bloqueFondo}
-      <div class="row"><span class="lbl">Fondo a tu entrada<small>16.08.2026 · tu marca de agua</small></span>
-        <span class="val">${sgpc(HWM_U-100)}</span></div>
+      <div class="row"><span class="lbl">Valor por unidad hoy<small>a tu entrada (16.08.2026) era 151,67: tu marca de agua</small></span>
+        <span class="val">${c.u.toFixed(2).replace('.',',')}</span></div>
       <div class="row step"><span class="lbl">Desde que entraste<small>antes de fees</small></span>
         <span class="val ${fundRet>=0?'pos':'neg'}">${sgpc(fundRet)}</span></div>
       <div class="row step"><span class="lbl">Valor bruto de tu participación<small>${un(MIS_UNIDADES)} de ${un(totalUnidades())} unidades · ${pc(fraccion()*100)}</small></span>
@@ -790,7 +861,7 @@
   }
   const aIndice=(n,t)=>{
     if(n<=1000) return n;                       // ya es índice
-    return n / (t && t < ENTRADA_S ? PRE_UNITS : TOTAL_UNITS);
+    return n / (t && t < ENTRADA_S ? PRE_UNITS : unidadesEn(t||nowS()));
   };
 
   function importar(texto){
@@ -848,7 +919,7 @@
   $('acepta').onclick=()=>{
     if(!pendiente) return;
     const t=nowS();
-    put(t, pendiente.nav/TOTAL_UNITS);
+    put(t, pendiente.nav/totalUnidades());
     localStorage.setItem(SRC_KEY, pendiente.parcial?'parcial':'auto');
     localStorage.setItem('knrad:comp', JSON.stringify({t,pf:pendiente.pf,cash:pendiente.cash,parcial:pendiente.parcial,perps:pendiente.perps}));
     pendiente=null; $('warn').hidden=true; render();
@@ -960,7 +1031,11 @@
     $('cashres').innerHTML='<span class="pos">Histórico reiniciado.</span>';
   };
 
-  load(); render(); refresh();
+  // al arrancar: pinta con lo que haya y luego intenta seed.json (antes solo se
+  // cargaba al reiniciar el histórico, por eso el pie decía «incrustadas»)
+  (async()=>{ load(); render();
+    if(await cargarSemilla()){ load(); render(); }
+    refresh(); })();
   if('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(()=>{});
 })();
 </script>
